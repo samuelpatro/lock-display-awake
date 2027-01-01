@@ -2,9 +2,12 @@ import Foundation
 import IOKit.ps
 import IOKit.pwr_mgt
 
-let settings = UserDefaults(suiteName: "local.lock-display-awake")
-let prefix = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "com.apple.screenIs"
-var assertion = IOPMAssertionID(0)
+let defaultMinutes = 30.0
+let settings = UserDefaults(suiteName: "lock-display-awake")
+let notificationPrefix = CommandLine.arguments.dropFirst().first ?? "com.apple.screenIs"
+
+var holdUntil: Date?
+var assertion: IOPMAssertionID?
 
 func onCharger() -> Bool {
     let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
@@ -12,33 +15,48 @@ func onCharger() -> Bool {
 }
 
 func release() {
-    guard assertion != 0 else { return }
-    IOPMAssertionRelease(assertion)
-    assertion = 0
+    if let held = assertion { IOPMAssertionRelease(held) }
+    assertion = nil
 }
 
-func hold() {
-    release()
-    guard onCharger() else { return }
-    let configured = settings?.double(forKey: "minutes") ?? 0
-    let minutes = configured > 0 ? configured : 30
+func update() {
+    guard let remaining = holdUntil?.timeIntervalSinceNow, remaining > 0, onCharger() else {
+        release()
+        return
+    }
+    guard assertion == nil else { return }
+
+    var id = IOPMAssertionID(0)
     let result = IOPMAssertionCreateWithDescription(
         kIOPMAssertPreventUserIdleDisplaySleep as CFString,
         "LockDisplayAwake" as CFString, nil, nil, nil,
-        minutes * 60, kIOPMAssertionTimeoutActionRelease as CFString, &assertion)
-    if result != kIOReturnSuccess {
-        assertion = 0
-        NSLog("Could not keep display awake: \(result)")
+        remaining, kIOPMAssertionTimeoutActionRelease as CFString, &id)
+    if result == kIOReturnSuccess {
+        assertion = id
+    } else {
+        NSLog("Could not keep the display on: \(result)")
     }
 }
 
-let center = DistributedNotificationCenter.default()
-center.addObserver(forName: .init(prefix + "Locked"), object: nil, queue: .main) { _ in hold() }
-center.addObserver(forName: .init(prefix + "Unlocked"), object: nil, queue: .main) { _ in release() }
+func screenLocked() {
+    let configured = settings?.double(forKey: "minutes") ?? 0
+    let minutes = configured > 0 ? configured : defaultMinutes
+    release()
+    holdUntil = Date(timeIntervalSinceNow: minutes * 60)
+    update()
+}
 
-if let source = IOPSNotificationCreateRunLoopSource({ _ in
-    if !onCharger() { release() }
-}, nil)?.takeRetainedValue() {
+func screenUnlocked() {
+    holdUntil = nil
+    update()
+}
+
+let center = DistributedNotificationCenter.default()
+center.addObserver(forName: .init(notificationPrefix + "Locked"), object: nil, queue: .main) { _ in screenLocked() }
+center.addObserver(forName: .init(notificationPrefix + "Unlocked"), object: nil, queue: .main) { _ in screenUnlocked() }
+
+if let source = IOPSNotificationCreateRunLoopSource({ _ in update() }, nil)?.takeRetainedValue() {
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
 }
+
 RunLoop.main.run()

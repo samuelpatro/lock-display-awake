@@ -1,25 +1,38 @@
 # lock-display-awake
 
-macOS turns the display off shortly after you lock the Mac, whatever your display settings say. This background helper asks macOS to keep it on for up to 30 minutes after locking, only while on the charger. The Mac still locks immediately.
+Keeps your Mac's display on after you lock it.
+
+macOS turns the display off soon after you lock, whatever your display settings say. This small background helper keeps it on for 30 minutes while you're on the charger. Your Mac still locks immediately.
 
 ## Install
 
-The repo is private, so sign in to GitHub first (`gh auth login`, then `gh auth setup-git`).
+Needs Apple's Command Line Tools (`xcode-select --install`).
 
 ```sh
-brew tap samuelpatro/lock-display-awake https://github.com/samuelpatro/lock-display-awake
-brew install samuelpatro/lock-display-awake/lock-display-awake
+brew install samuelpatro/tap/lock-display-awake
 brew services start lock-display-awake
 ```
 
-It starts at login.
+It starts at login from then on.
 
 ## Change the time
 
-Applies from the next lock.
+In minutes, from the next lock:
 
 ```sh
-defaults write local.lock-display-awake minutes -int 15
+defaults write lock-display-awake minutes -int 15
+```
+
+## Good to know
+
+- On battery it does nothing. Unplug while locked and it stops, plug back in and it continues.
+- Closing the lid still puts the Mac to sleep.
+- No window, no menu bar icon, no network access.
+
+To see when it was active:
+
+```sh
+pmset -g log | grep LockDisplayAwake
 ```
 
 ## Uninstall
@@ -27,18 +40,8 @@ defaults write local.lock-display-awake minutes -int 15
 ```sh
 brew services stop lock-display-awake
 brew uninstall lock-display-awake
-brew untap samuelpatro/lock-display-awake
-defaults delete local.lock-display-awake
 ```
 
-## Check
+## License
 
-After locking, its activity shows up in:
-
-```sh
-pmset -g log | grep LockDisplayAwake
-```
-
-## Release
-
-Push a new tag, then set `tag` and `revision` in `Formula/lock-display-awake.rb` and push that.
+[MIT](LICENSE)
