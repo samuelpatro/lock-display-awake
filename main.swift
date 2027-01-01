@@ -2,8 +2,8 @@ import Foundation
 import IOKit.ps
 import IOKit.pwr_mgt
 
-let minutes = CommandLine.arguments.count > 1 ? Double(CommandLine.arguments[1]) ?? 30 : 30
-let prefix = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "com.apple.screenIs"
+let settings = UserDefaults(suiteName: "local.lock-display-awake")
+let prefix = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "com.apple.screenIs"
 var assertion = IOPMAssertionID(0)
 
 func onCharger() -> Bool {
@@ -20,6 +20,8 @@ func release() {
 func hold() {
     release()
     guard onCharger() else { return }
+    let configured = settings?.double(forKey: "minutes") ?? 0
+    let minutes = configured > 0 ? configured : 30
     let result = IOPMAssertionCreateWithDescription(
         kIOPMAssertPreventUserIdleDisplaySleep as CFString,
         "LockDisplayAwake" as CFString, nil, nil, nil,
