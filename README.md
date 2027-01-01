@@ -42,6 +42,14 @@ brew services stop lock-display-awake
 brew uninstall lock-display-awake
 ```
 
+## Performance test
+
+Checks CPU, wakeups, memory, leaks and reaction time. Takes about 30 seconds, needs the charger, and doesn't lock your screen:
+
+```sh
+./tests/perf.sh
+```
+
 ## License
 
 [MIT](LICENSE)
