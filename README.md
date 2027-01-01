@@ -4,25 +4,41 @@ macOS turns the display off shortly after you lock the Mac, whatever your displa
 
 ## Install
 
-Needs the Xcode Command Line Tools (`xcode-select --install`).
+The repo is private, so sign in to GitHub first (`gh auth login`, then `gh auth setup-git`).
 
 ```sh
-./install.sh      # 30 minutes
-./install.sh 15   # any other number of minutes
+brew tap samuelpatro/lock-display-awake https://github.com/samuelpatro/lock-display-awake
+brew install samuelpatro/lock-display-awake/lock-display-awake
+brew services start lock-display-awake
 ```
 
-Run it again to update or change the time. It starts at login.
+It starts at login.
+
+## Change the time
+
+Applies from the next lock.
+
+```sh
+defaults write local.lock-display-awake minutes -int 15
+```
 
 ## Uninstall
 
 ```sh
-./uninstall.sh
+brew services stop lock-display-awake
+brew uninstall lock-display-awake
+brew untap samuelpatro/lock-display-awake
+defaults delete local.lock-display-awake
 ```
 
 ## Check
 
-While the Mac is locked, or afterwards, its activity shows up in:
+After locking, its activity shows up in:
 
 ```sh
 pmset -g log | grep LockDisplayAwake
 ```
+
+## Release
+
+Push a new tag, then set `tag` and `revision` in `Formula/lock-display-awake.rb` and push that.
