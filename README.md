@@ -25,7 +25,9 @@ defaults write lock-display-awake minutes -int 15
 
 ## Good to know
 
-- On battery it does nothing. Unplug while locked and it stops, plug back in and it continues.
+- It only works on the charger. Unplug while locked and it stops, plug in again within the 30 minutes and it continues.
+- It also counts when the Mac locks itself as the screen saver starts.
+- It never turns the display on. If you wake a dark lock screen within the 30 minutes, it stays on for the rest of them.
 - Closing the lid still puts the Mac to sleep.
 - No window, no menu bar icon, no network access.
 
@@ -44,7 +46,7 @@ brew uninstall lock-display-awake
 
 ## Performance test
 
-Checks CPU, wakeups, memory, leaks and reaction time. Takes about 30 seconds, needs the charger, and doesn't lock your screen:
+Checks CPU, wakeups, memory, leaks and reaction time. Takes about 90 seconds, needs the charger, and doesn't lock your screen:
 
 ```sh
 ./tests/perf.sh

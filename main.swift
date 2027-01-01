@@ -1,17 +1,24 @@
+import CoreGraphics
 import Foundation
 import IOKit.ps
 import IOKit.pwr_mgt
 
 let defaultMinutes = 30.0
 let settings = UserDefaults(suiteName: "lock-display-awake")
-let notificationPrefix = CommandLine.arguments.dropFirst().first ?? "com.apple.screenIs"
+let notificationPrefix = ProcessInfo.processInfo.environment["LOCK_DISPLAY_AWAKE_TEST_PREFIX"] ?? "com.apple.screenIs"
 
 var holdUntil: Date?
 var assertion: IOPMAssertionID?
+let checkTimer = DispatchSource.makeTimerSource(queue: .main)
 
 func onCharger() -> Bool {
-    let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
-    return IOPSGetProvidingPowerSourceType(info).takeUnretainedValue() as String == kIOPSACPowerValue
+    guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+          let source = IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() else { return false }
+    return source as String == kIOPSACPowerValue
+}
+
+func displayIsOn() -> Bool {
+    CGDisplayIsAsleep(CGMainDisplayID()) == 0
 }
 
 func release() {
@@ -19,8 +26,18 @@ func release() {
     assertion = nil
 }
 
+func stop() {
+    holdUntil = nil
+    checkTimer.schedule(deadline: .distantFuture)
+    release()
+}
+
 func update() {
-    guard let remaining = holdUntil?.timeIntervalSinceNow, remaining > 0, onCharger() else {
+    guard let remaining = holdUntil?.timeIntervalSinceNow, remaining > 0 else {
+        stop()
+        return
+    }
+    guard onCharger(), displayIsOn() else {
         release()
         return
     }
@@ -43,19 +60,29 @@ func screenLocked() {
     let minutes = configured > 0 ? configured : defaultMinutes
     release()
     holdUntil = Date(timeIntervalSinceNow: minutes * 60)
-    update()
+    // Wait before the first check: when the display turning off caused the lock, it can still report being on.
+    checkTimer.schedule(deadline: .now() + 2, repeating: 10, leeway: .milliseconds(500))
 }
 
-func screenUnlocked() {
-    holdUntil = nil
-    update()
+if CommandLine.arguments.count > 1 {
+    print("""
+    Keeps the display on for 30 minutes after you lock your Mac, while on the charger.
+
+    Start:            brew services start lock-display-awake
+    Change the time:  defaults write lock-display-awake minutes -int 15
+    """)
+    exit([["-h"], ["--help"]].contains(Array(CommandLine.arguments.dropFirst())) ? 0 : 64)
 }
+
+checkTimer.setEventHandler { update() }
+checkTimer.schedule(deadline: .distantFuture)
+checkTimer.activate()
 
 let center = DistributedNotificationCenter.default()
 center.addObserver(forName: .init(notificationPrefix + "Locked"), object: nil, queue: .main) { _ in screenLocked() }
-center.addObserver(forName: .init(notificationPrefix + "Unlocked"), object: nil, queue: .main) { _ in screenUnlocked() }
+center.addObserver(forName: .init(notificationPrefix + "Unlocked"), object: nil, queue: .main) { _ in stop() }
 
-if let source = IOPSNotificationCreateRunLoopSource({ _ in update() }, nil)?.takeRetainedValue() {
+if let source = IOPSCreateLimitedPowerNotification({ _ in update() }, nil)?.takeRetainedValue() {
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
 }
 

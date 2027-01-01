@@ -6,6 +6,6 @@ source="${1:-$root/main.swift}"
 build="$(mktemp -d)"
 trap 'rm -rf "$build"' EXIT
 
-swiftc -O "$source" -o "$build/helper"
-swiftc -O "$root/tests/perf.swift" -o "$build/perf"
+swiftc -O -swift-version 5 "$source" -o "$build/helper"
+swiftc -O -swift-version 5 "$root/tests/perf.swift" -o "$build/perf"
 "$build/perf" "$build/helper"
