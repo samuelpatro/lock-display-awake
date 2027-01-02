@@ -2,7 +2,7 @@
 
 Keeps your Mac's display on after you lock it.
 
-macOS turns the display off soon after you lock, whatever your display settings say. This small background helper keeps it on for 30 minutes while you're on the charger. Your Mac still locks immediately.
+macOS turns the display off soon after you lock, whatever your display settings say. This small background helper keeps it on for 30 minutes while you're on the charger, and again each time you wake the lock screen. Your Mac still locks immediately.
 
 ## Install
 
@@ -27,7 +27,7 @@ defaults write lock-display-awake minutes -int 15
 
 - It only works on the charger. Unplug while locked and it stops, plug in again within the 30 minutes and it continues.
 - It also counts when the Mac locks itself as the screen saver starts.
-- It never turns the display on. If you wake a dark lock screen within the 30 minutes, it stays on for the rest of them.
+- It never turns the display on by itself.
 - Closing the lid still puts the Mac to sleep.
 - No window, no menu bar icon, no network access.
 
